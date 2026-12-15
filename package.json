@@ -1,0 +1,18 @@
+{
+  "name": "3d-host-video",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Converts an .mp3 + .srt into a crystal-clear 1080x1920 (9:16) 30fps 3D animated host video (Three.js + Playwright + FFmpeg).",
+  "scripts": {
+    "render": "node render.js",
+    "render:frames": "KEEP_FRAMES=1 node render.js"
+  },
+  "dependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@fontsource/amiri": "^5.3.1",
+    "@fontsource/noto-sans-bengali": "^5.3.1",
+    "@sparticuz/chromium": "^158.0.1",
+    "playwright": "^1.66.0",
+    "three": "^0.187.0"
+  }
+}
