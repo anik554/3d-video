@@ -166,6 +166,9 @@ function startServer() {
 
 /* ------------------------- bundled Chromium (works offline / no CDN) ----- */
 async function ensureSparticuzLibs() {
+  /* the bundled libs AND binary are Linux-only; skip elsewhere (Windows tar
+   * would also misparse C:\... paths as remote archives) */
+  if (process.platform !== 'linux') return;
   const binDir = path.join(path.dirname(require.resolve('@sparticuz/chromium')), '..', 'bin');
   const dest = path.join(os.tmpdir(), 'al2023');
   const lib = path.join(dest, 'lib', 'libnss3.so');
@@ -180,6 +183,24 @@ async function ensureSparticuzLibs() {
   }
   process.env.LD_LIBRARY_PATH = [path.join(dest, 'lib'), process.env.LD_LIBRARY_PATH]
     .filter(Boolean).join(':');
+}
+
+/* system-installed Chrome / Edge (typical on Windows & macOS) */
+function findSystemBrowser() {
+  const candidates = process.platform === 'win32'
+    ? [
+        'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+        'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+        'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+        'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+      ]
+    : process.platform === 'darwin'
+      ? [
+          '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+          '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+        ]
+      : [];
+  return candidates.find((p) => fs.existsSync(p)) || null;
 }
 
 async function launchBrowser() {
@@ -212,13 +233,28 @@ async function launchBrowser() {
     }
   } catch (e) { /* fall through */ }
 
-  /* 3. @sparticuz/chromium bundled binary (CDN-free environments) */
-  await ensureSparticuzLibs();
-  const spart = (await import('@sparticuz/chromium')).default;
-  const execPath = await spart.executablePath();
-  const args = [...new Set([...spart.args, ...baseArgs])];
-  log('using bundled @sparticuz/chromium:', execPath);
-  return chromium.launch({ executablePath: execPath, args, headless: true });
+  /* 3. system Chrome / Edge (Windows & macOS — nothing to download) */
+  const sysBrowser = findSystemBrowser();
+  if (sysBrowser) {
+    log('using system browser:', sysBrowser);
+    return chromium.launch({ executablePath: sysBrowser, args: baseArgs, headless: true });
+  }
+
+  /* 4. @sparticuz/chromium bundled binary (Linux only — it is an ELF build) */
+  if (process.platform === 'linux') {
+    await ensureSparticuzLibs();
+    const spart = (await import('@sparticuz/chromium')).default;
+    const execPath = await spart.executablePath();
+    const args = [...new Set([...spart.args, ...baseArgs])];
+    log('using bundled @sparticuz/chromium:', execPath);
+    return chromium.launch({ executablePath: execPath, args, headless: true });
+  }
+
+  throw new Error(
+    'No Chromium found.\n' +
+    '  • Run:  npx playwright install chromium\n' +
+    '  • or set CHROMIUM_PATH to a Chrome/Edge executable'
+  );
 }
 
 /* ----------------------- audio amplitude envelope (Web Audio decode) ----- */
