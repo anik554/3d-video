@@ -1,0 +1,4 @@
+node_modules/
+_frames/
+output_3d_video.mp4
+*.log
